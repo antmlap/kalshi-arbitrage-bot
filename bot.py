@@ -357,11 +357,8 @@ class KalshiArbitrageBot:
         
         scan_count = 0
         try:
-            while True:
+            while max_scans is None or scan_count < max_scans:
                 scan_count += 1
-                if max_scans and scan_count > max_scans:
-                    print(f"\nReached maximum scan count ({max_scans}). Stopping.")
-                    break
                 
                 arbitrage_opps, trade_opps, executed_count = self.scan_all_opportunities(
                     limit=limit, auto_execute=auto_execute
@@ -376,6 +373,8 @@ class KalshiArbitrageBot:
                 else:
                     print(f"\nNo opportunities found (scan #{scan_count})")
                 
+                if max_scans is not None and scan_count >= max_scans:
+                    break
                 print(f"\nWaiting {scan_interval} seconds until next scan...\n")
                 time.sleep(scan_interval)
         except KeyboardInterrupt:
@@ -427,7 +426,7 @@ def main():
         "--auto-execute",
         action="store_true",
         dest="auto_execute",
-        help="Automatically execute profitable trades (USE WITH CAUTION)"
+        help="Unsupported in this read-only scanner"
     )
     parser.add_argument(
         "--min-liquidity",
@@ -443,6 +442,8 @@ def main():
     )
     
     args = parser.parse_args()
+    if args.auto_execute:
+        parser.error("--auto-execute is unavailable in this read-only scanner")
     
     # Initialize bot
     bot = KalshiArbitrageBot(auto_execute_trades=args.auto_execute)

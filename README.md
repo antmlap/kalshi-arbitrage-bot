@@ -4,7 +4,7 @@
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Code Style](https://img.shields.io/badge/Code%20Style-PEP%208-orange.svg)](https://www.python.org/dev/peps/pep-0008/)
 
-A Python scanner for Kalshi prediction markets. It filters markets by liquidity, checks for price gaps and crossed quotes, and ranks candidates after estimated fees. By default, it reports the results without placing orders.
+A Python scanner for Kalshi prediction markets. It filters markets by liquidity, checks for price gaps and crossed quotes, and ranks candidates after estimated fees. It reads public quotes only.
 
 ## Features
 
@@ -15,10 +15,10 @@ A Python scanner for Kalshi prediction markets. It filters markets by liquidity,
 
 ## Architecture
 
-- **`bot.py`** - Main orchestration layer that coordinates scanning and execution
+- **`bot.py`** - Command-line options and scan scheduling
 - **`kalshi_client.py`** - API abstraction layer with rate limiting, retry logic, and error handling
 - **`arbitrage_analyzer.py`** - Business logic for detecting probability-based arbitrage
-- **`trade_executor.py`** - Orderbook analysis and trade execution engine
+- **`trade_executor.py`** - Order book analysis and legacy execution interface
 - **`fee_calculator.py`** - Fee calculation module with tiered fee structure support
 
 ## Quick Start
@@ -57,7 +57,7 @@ pip install -r requirements.txt
 cp .env.example .env
 ```
 
-Leave real credentials unset. The fallback REST client in [kalshi_client.py](kalshi_client.py) puts the configured API secret directly in a request header. The scan commands below make network requests and depend on the endpoint returning compatible data.
+No account credentials are required. The [client](kalshi_client.py) ignores API keys and private keys. Scans make public requests and expect quotes in whole cents.
 
 The scanner reads these settings from `.env`.
 
@@ -108,7 +108,7 @@ python bot.py --continuous --interval 60
 
 ### Automatic Trade Execution
 
-The experimental `--auto-execute` flag can submit orders for crossed quotes. [trade_executor.py](trade_executor.py) sends separate buy and sell requests without verifying fills. A success message reflects the API responses alone.
+The scanner rejects `--auto-execute` before any requests. The bundled client does not support account access or order submission.
 
 ### Single-check scans
 
@@ -127,7 +127,7 @@ python bot.py --arbitrage-only
 --interval N       Scan interval in seconds (default: 300)
 --limit N          Maximum number of markets to scan (default: 100)
 --all              Display all opportunities (not just top 10)
---auto-execute     Attempt order submission for crossed quotes (off by default)
+--auto-execute     Unsupported in this read-only scanner
 --trades-only      Scan ONLY for immediate trade opportunities
 --arbitrage-only   Scan ONLY for arbitrage opportunities
 --min-liquidity N   Minimum liquidity in cents (default: 10000 = $100)
@@ -197,7 +197,7 @@ The client reads environment variables. Git ignores the local `.env` file. See [
 
 ## Testing
 
-For a small scan, run `python bot.py --limit 10 --min-liquidity 1000` without `--auto-execute`. Check the reported quotes and fee estimates against the inputs.
+Run `python -m unittest discover -s tests -v` to check request handling and scanner behavior offline. The tests use synthetic data and mock HTTP transport.
 
 ## Disclaimer
 
