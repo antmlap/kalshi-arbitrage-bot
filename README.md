@@ -4,59 +4,22 @@
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Code Style](https://img.shields.io/badge/Code%20Style-PEP%208-orange.svg)](https://www.python.org/dev/peps/pep-0008/)
 
-A production-ready Python bot that identifies and executes arbitrage opportunities in Kalshi prediction markets. The bot analyzes market inefficiencies where contract probabilities don't sum to 100%, calculates net profit after fees, and can automatically execute trades when profitable opportunities are detected.
-
-**Repository**: [kalshi-arbitrage-bot](https://github.com/antmlap/kalshi-arbitrage-bot)
-
-## Overview
-
-This project demonstrates production-ready software engineering practices:
-
-- **API Integration**: Robust client with rate limiting, retry logic, and comprehensive error handling
-- **Financial Analysis**: Accurate fee calculations and profit modeling with real-world trading considerations
-- **Algorithm Design**: Efficient market scanning algorithms that filter and prioritize opportunities
-- **Software Engineering**: Clean architecture, type hints, modular design, and comprehensive documentation
-- **Production Readiness**: Error handling, configuration management, and safe defaults
-
-### Key Achievements
-
-- ✅ **Modular Architecture**: Clean separation of concerns with single-responsibility modules
-- ✅ **Type Safety**: Comprehensive type hints for better IDE support and maintainability
-- ✅ **Error Resilience**: Graceful handling of API failures, rate limits, and edge cases
-- ✅ **Financial Accuracy**: Precise fee calculations ensuring realistic profit estimates
-- ✅ **Production Ready**: Environment-based configuration, logging, and safe execution defaults
+A Python scanner for Kalshi prediction markets. It filters markets by liquidity, checks for price gaps and crossed quotes, and ranks candidates after estimated fees. By default, it reports the results without placing orders.
 
 ## Features
 
-- **Dual Opportunity Detection**: Scans for both arbitrage and immediate trade opportunities
-- **Arbitrage Detection**: Identifies markets where YES + NO probabilities don't sum to 100%
-- **Immediate Trades**: Finds orderbook spreads where bid > ask (instant profit)
-- **Fee Calculation**: Accurately calculates trading fees based on contract prices
-- **Profit Analysis**: Computes net profit after fees and ranks by profitability
-- **Continuous Monitoring**: Optional continuous scanning mode
-- **Auto-Execution**: Optional automatic trade execution (use with caution)
+- Compare combined YES and NO prices with 100¢.
+- Detect crossed quotes where a bid exceeds the ask on the same side.
+- Estimate fees and rank candidates by net amount or net amount per day until expiration.
+- Run a single scan or repeat it at a configurable interval.
 
 ## Architecture
-
-The codebase follows a modular architecture with clear separation of concerns:
-
-### Core Modules
 
 - **`bot.py`** - Main orchestration layer that coordinates scanning and execution
 - **`kalshi_client.py`** - API abstraction layer with rate limiting, retry logic, and error handling
 - **`arbitrage_analyzer.py`** - Business logic for detecting probability-based arbitrage
 - **`trade_executor.py`** - Orderbook analysis and trade execution engine
 - **`fee_calculator.py`** - Fee calculation module with tiered fee structure support
-
-
-### Design Decisions
-
-- **Modular Design**: Each module has a single responsibility
-- **Error Handling**: Comprehensive try-catch blocks with graceful degradation
-- **Rate Limiting**: Built-in rate limiting to respect API constraints
-- **Type Safety**: Type hints throughout for better IDE support and maintainability
-- **Configuration**: Environment-based configuration for flexibility
-- **Fee Accuracy**: Precise fee calculations ensure profit estimates are realistic
 
 ## Quick Start
 
@@ -68,12 +31,8 @@ cd kalshi-arbitrage-bot
 # Install dependencies
 pip install -r requirements.txt
 
-# Configure environment
-cp .env.example .env
-# Edit .env with your Kalshi API credentials
-
-# Run the bot
-python bot.py
+# Inspect the available options without contacting the API
+python bot.py --help
 ```
 
 ## Setup
@@ -81,101 +40,78 @@ python bot.py
 ### Prerequisites
 
 - Python 3.8+
-- Kalshi API credentials (API key and secret)
 - pip (Python package manager)
 
 ### Installation
 
 1. Clone or download this repository
 
-2. Install dependencies:
+2. Install the dependencies.
 ```bash
 pip install -r requirements.txt
 ```
 
-3. Create a `.env` file in the project root with your Kalshi API credentials:
+3. To customize the scanner, copy the example configuration.
 ```bash
 # Copy the example file
 cp .env.example .env
 ```
 
-Then edit `.env` and replace the placeholder values with your actual credentials:
+Leave real credentials unset. The fallback REST client in [kalshi_client.py](kalshi_client.py) puts the configured API secret directly in a request header. The scan commands below make network requests and depend on the endpoint returning compatible data.
+
+The scanner reads these settings from `.env`.
+
 ```
-# From your Kalshi account:
-# - API Key ID goes in KALSHI_API_KEY
-# - Private Key goes in KALSHI_API_SECRET
-KALSHI_API_KEY=your_api_key_id_here
-KALSHI_API_SECRET=your_private_key_here
 KALSHI_API_BASE_URL=https://api.elections.kalshi.com/trade-api/v2
 MIN_PROFIT_PER_DAY=0.1
 MAX_POSITION_SIZE=1000
 ```
 
-**Note**: In your Kalshi account settings:
-- **API Key ID** → use for `KALSHI_API_KEY`
-- **Private Key** → use for `KALSHI_API_SECRET`
-
 ### Optional Configuration
 
-You can adjust these parameters in `.env`:
-- `MIN_PROFIT_PER_DAY`: Minimum profit per day threshold for arbitrage opportunities (default: $0.10)
-- `MAX_POSITION_SIZE`: Maximum position size for trades (default: 1000 contracts)
-- `MIN_PROFIT_CENTS`: Minimum profit in cents per contract for immediate trades (default: 2)
-
-**Note**: The bot automatically calculates the minimum profitable deviation based on actual trading fees. Any opportunity with positive net profit (after fees) will be considered, ensuring you don't miss profitable opportunities even if they're very small.
+- `MIN_PROFIT_PER_DAY` — Minimum estimated amount per day for price gaps (default $0.10)
+- `MAX_POSITION_SIZE` — Quantity cap for crossed quotes (default 1,000 contracts)
+- `MIN_PROFIT_CENTS` — Minimum gross spread in cents before fees for crossed quotes (default 2)
 
 ## Usage
 
 ### Single Scan
 
-Run a one-time scan (automatically scans both arbitrage and immediate trades):
+Run both checks once.
 ```bash
 python bot.py
 ```
 
-The bot will automatically:
-- Scan for immediate trade opportunities (buy low, sell high instantly)
-- Scan for arbitrage opportunities (probability mismatches)
-- Compare both types and show recommendations
-- Display the best opportunities from each category
+The scanner displays up to ten candidates from each category. Amounts reflect the model's assumptions about prices, quantities and fees. The program does not track realized returns.
 
-Display all opportunities (not just top 10):
+Display all candidates.
 ```bash
 python bot.py --all
 ```
 
-Scan more markets:
+Increase the market limit.
 ```bash
 python bot.py --limit 500
 ```
 
 ### Continuous Monitoring
 
-Run continuous scanning (checks every 5 minutes by default):
+Repeat scans with a five-minute delay.
 ```bash
 python bot.py --continuous
 ```
 
-Custom scan interval (in seconds):
+Set the interval to 60 seconds.
 ```bash
 python bot.py --continuous --interval 60
 ```
 
 ### Automatic Trade Execution
 
-**⚠️ WARNING**: Automatically execute trades (USE WITH CAUTION):
-```bash
-python bot.py --auto-execute
-```
+The experimental `--auto-execute` flag can submit orders for crossed quotes. [trade_executor.py](trade_executor.py) sends separate buy and sell requests without verifying fills. A success message reflects the API responses alone.
 
-With `--auto-execute`, the bot will:
-- Automatically execute immediate trade opportunities (instant profit)
-- Prioritize immediate trades over arbitrage (no waiting required)
-- Execute trades only when net profit is positive after fees
+### Single-check scans
 
-### Legacy Options (for specific scanning)
-
-If you want to scan only one type of opportunity:
 ```bash
 # Only immediate trades
 python bot.py --trades-only
@@ -184,8 +120,6 @@ python bot.py --trades-only
 python bot.py --arbitrage-only
 ```
 
-**Note**: By default, the bot scans both types automatically and compares them.
-
 ### Command Line Options
 
 ```
@@ -193,29 +127,25 @@ python bot.py --arbitrage-only
 --interval N       Scan interval in seconds (default: 300)
 --limit N          Maximum number of markets to scan (default: 100)
 --all              Display all opportunities (not just top 10)
---auto-execute     Automatically execute profitable trades (USE WITH CAUTION)
+--auto-execute     Attempt order submission for crossed quotes (off by default)
 --trades-only      Scan ONLY for immediate trade opportunities
 --arbitrage-only   Scan ONLY for arbitrage opportunities
 --min-liquidity N   Minimum liquidity in cents (default: 10000 = $100)
 --max-scans N      Maximum number of scans in continuous mode
 ```
 
-**Default Behavior**: The bot automatically scans both arbitrage and immediate trade opportunities, compares them, and shows recommendations.
-
 ## How It Works
-
-The bot scans Kalshi markets for two types of profitable opportunities:
 
 ### 1. Arbitrage Opportunities
 
-Arbitrage occurs when YES + NO probabilities don't sum to 100%:
+The scanner checks whether YES and NO bids sum to more than 100¢ or asks sum to less than 100¢. It can also fall back to midpoint prices, which may be unavailable for execution.
 
-**Example:**
+**Example**
 - YES contracts trading at 52¢
 - NO contracts trading at 50¢
-- Total: 102% (2% arbitrage opportunity)
+- Total of 102¢, a 2¢ gap before fees
 
-**How it works:**
+**How it works**
 1. Fetches active markets from Kalshi API
 2. Calculates total probability (YES price + NO price)
 3. Identifies markets where total ≠ 100%
@@ -224,157 +154,59 @@ Arbitrage occurs when YES + NO probabilities don't sum to 100%:
 
 ### 2. Immediate Trade Opportunities
 
-Immediate trades occur when bid price > ask price (can buy low, sell high instantly):
+This check looks for bids above asks on the same side of a market.
 
-**Example:**
-- Someone wants to buy YES at 43¢ (bid)
-- Someone wants to sell YES at 42¢ (ask)
-- Profit: 1¢ per contract (minus fees)
+**Example**
+- YES bid of 44¢
+- YES ask of 42¢
+- The 2¢ spread meets the default threshold. For 100 contracts, the fee model estimates 3.01 USD in fees against a gross spread of 2.00 USD, so the scanner drops this candidate.
 
-**How it works:**
+**How it works**
 1. Scans orderbooks for profitable spreads
 2. Identifies cases where bid > ask
 3. Calculates net profit after fees
-4. Optionally executes trades automatically
-
-### Comparison
-
-The bot compares both types and recommends the best option:
-- **Immediate Trades**: Instant profit, no waiting required
-- **Arbitrage**: Time-based profit, requires holding until expiration
+4. Ranks remaining candidates by estimated net amount
 
 ## Fee Structure
 
-The bot uses an approximation of Kalshi's fee structure:
-- Contracts priced near 50¢: ~3.5% fee
-- Contracts at extremes (near 0¢ or 100¢): ~1% fee
-- Maker orders (limit orders): 50% discount on fees
+The local [fee model](fee_calculator.py) uses the following assumptions.
+- 3.5% rate for prices from 40¢ up to but excluding 60¢
+- 1% rate for prices below 5¢ or from 95¢ through 99¢
+- Maker fee assumption of half the estimated taker fee
 
-**Note**: Actual fees may vary. Check Kalshi's official fee schedule for precise values.
+Actual fees may vary. Check Kalshi's official fee schedule for precise values.
 
-## Example Output
+## Limitations
 
-```
-[2024-01-15 10:30:00] Scanning 100 markets for arbitrage opportunities...
-Found 87 active markets. Analyzing...
-
-============================================================
-Found 3 arbitrage opportunities!
-============================================================
-
-[1] ============================================================
-Market: Will Bitcoin reach $50,000 by end of month?
-Ticker: BTC-50K-JAN
-Total Probability: 102.5%
-Deviation from 100%: 2.50%
-Expiration: 2024-01-31 23:59:59
-Days to Expiration: 16.50
-
-Profit Analysis:
-  Gross Profit: $25.00
-  Net Profit (after fees): $22.50
-  Profit per Day: $1.36
-
-Recommended Trades:
-  1. SELL 100 contracts of BTC-50K-JAN-YES at 52¢ (side: yes)
-  2. SELL 100 contracts of BTC-50K-JAN-NO at 50¢ (side: no)
-============================================================
-```
-
-## Important Notes
-
-- **API Access**: You need valid Kalshi API credentials to use this bot
-- **Market Hours**: Kalshi operates nearly 24/7 with maintenance windows
-- **Risk**: Arbitrage opportunities may be fleeting and require quick execution
-- **Liquidity**: Ensure markets have sufficient liquidity before executing trades
-- **Testing**: Test thoroughly with small positions before scaling up
-- **Auto-Execute Warning**: The `--auto-execute` flag will automatically place trades. Use with extreme caution and test thoroughly first. Always monitor your account and positions.
-- **Order Execution**: Limit orders are used by default for safety. Market orders may execute at worse prices but provide instant execution.
+The price-sum check can assign unequal quantities to opposite outcomes while calculating its gross estimate from a fixed base quantity. The displayed estimate can therefore differ from the payoff implied by those quantities. A quote can also change before either order fills.
 
 ## Technical Details
 
 ### Error Handling
 
-The bot includes comprehensive error handling:
-- **API Errors**: Graceful handling of rate limits, network errors, and API failures
-- **Data Validation**: Checks for missing or invalid market data before processing
-- **Trade Execution**: Validates opportunities before execution to prevent losses
-- **Rate Limiting**: Automatic rate limit detection and backoff strategies
+The client spaces out requests and retries once after an HTTP 429 response. It uses the server's `Retry-After` value when available.
 
 ### Performance Considerations
 
-- **Efficient Scanning**: Filters markets by liquidity before detailed analysis
-- **Rate Limiting**: Built-in delays to respect API constraints
-- **Batch Processing**: Processes multiple markets efficiently
-- **Memory Management**: Streams data rather than loading everything into memory
+- Filter markets by liquidity before detailed analysis.
+- Space out requests for order book data.
 
 ### Security
 
-- **Credential Management**: Uses environment variables, never hardcoded
-- **API Key Protection**: `.env` file is gitignored
-- **Safe Defaults**: Auto-execution disabled by default
-- **Input Validation**: Validates all inputs before API calls
+The client reads environment variables. Git ignores the local `.env` file. See [Setup](#setup) for the limitations of the REST client.
 
 ## Testing
 
-Before using with real money:
-
-1. **Dry Run**: Run without `--auto-execute` to see opportunities
-2. **Small Test**: Start with `--limit 10` and `--min-liquidity 1000`
-3. **Monitor**: Watch output and verify behavior matches expectations
+For a small scan, run `python bot.py --limit 10 --min-liquidity 1000` without `--auto-execute`. Check the reported quotes and fee estimates against the inputs.
 
 ## Disclaimer
 
-This bot is for educational and informational purposes only. Trading involves risk, and past performance does not guarantee future results. Always:
-- Understand the risks involved
-- Test thoroughly before using real money
-- Monitor your positions
-- Comply with Kalshi's terms of service
-- Consult with financial advisors if needed
-
+This bot is for educational and informational purposes only. Trading involves risk, and past performance does not guarantee future results.
 
 ## License
 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
 
-## Project Highlights
-
-This project showcases several important software engineering skills:
-
-### Technical Skills Demonstrated
-
-- **API Design**: Clean abstraction layer for external API integration
-- **Error Handling**: Comprehensive exception handling with graceful degradation
-- **Rate Limiting**: Intelligent rate limit detection and backoff strategies
-- **Financial Modeling**: Accurate fee calculations and profit analysis
-- **Algorithm Optimization**: Efficient filtering and prioritization algorithms
-- **Code Quality**: Type hints, docstrings, and PEP 8 compliance
-- **Configuration Management**: Environment-based configuration with validation
-- **Production Practices**: Safe defaults, logging, and comprehensive testing utilities
-
-### Code Quality Metrics
-
-- **5 Core Modules**: Clean, focused, single-responsibility design
-- **~1,674 Lines**: Well-documented, maintainable codebase
-- **Type Hints**: Throughout for better IDE support and type safety
-- **Error Handling**: Comprehensive try-catch blocks with meaningful error messages
-- **Documentation**: Extensive docstrings and README documentation
-
-### Real-World Application
-
-This bot solves a real financial problem:
-- Identifies market inefficiencies in prediction markets
-- Calculates realistic profit estimates after fees
-- Provides actionable trading recommendations
-- Can execute trades automatically (with safety defaults)
-
 ## Author
 
 **Anthony Lapsley**
-
-Built with Python 3.8+, demonstrating production-ready software engineering practices.
-
----
-
-**Portfolio Project**: This project demonstrates proficiency in API integration, financial analysis, algorithm design, and software engineering best practices. The codebase showcases clean architecture, comprehensive error handling, and production-ready code quality.
-
